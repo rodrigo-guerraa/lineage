@@ -124,14 +124,15 @@ describe("layout", () => {
   });
 });
 
-describe("the hub's own lineage.config.json", () => {
-  const hub = parseConfig(
-    readFileSync(new URL("../../../lineage.config.json", import.meta.url), "utf8"),
-  );
-  const layout = sourceLayout(hub, "the hub");
+// The examples double as documentation: a toolkit set up as a source, and a game's release settings.
+const example = (name: string) =>
+  parseConfig(readFileSync(new URL(`../examples/${name}`, import.meta.url), "utf8"));
+
+describe("examples/source.lineage.config.json", () => {
+  const layout = sourceLayout(example("source.lineage.config.json"), "the example");
   const data = { id: "core/data", root: "systems/core/data" };
 
-  it("follows the folder layout in systems/CONVENTIONS.md", () => {
+  it("maps each system's folders to where a game keeps them", () => {
     expect(layout.destination(data, "systems/core/data/server/DataService.server.lua")).toBe(
       "src/server/DataService.server.lua",
     );
@@ -150,24 +151,26 @@ describe("the hub's own lineage.config.json", () => {
   });
 });
 
-describe("the game template's lineage.config.json", () => {
-  const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-  const { release } = parseConfig(read("template/lineage.config.json"));
+describe("examples/game.lineage.config.json", () => {
+  const { release } = example("game.lineage.config.json");
   const values = (name: string, text: string) => {
     const watch = release.watch.find((w) => w.name.startsWith(name));
     return [...text.matchAll(new RegExp(watch?.pattern ?? "$^", "g"))].map((m) => m[1]);
   };
 
-  it("watches the save version the data system defines", () => {
-    expect(values("Save version", read("systems/core/data/shared/DataConfig.lua"))).toEqual(["1"]);
+  it("watches the save version", () => {
+    const config = 'DataConfig.STORE_NAME = "PlayerData"\nDataConfig.DATA_VERSION = 3\n';
+    expect(values("Save version", config)).toEqual(["3"]);
   });
 
-  it("watches the ids the monetization and live-ops settings hold", () => {
-    expect(
-      values("Roblox ids", read("systems/monetization/gamepasses/shared/GamepassConfig.lua")),
-    ).toEqual(["0", "0", "0"]);
-    expect(
-      values("Roblox ids", read("systems/liveops/group-rewards/shared/GroupRewardsConfig.lua")),
-    ).toEqual(["0"]);
+  it("watches pass, product and group ids, and nothing else", () => {
+    const config = [
+      '{ key = "VIP", id = 0, price = 99 },',
+      '{ key = "COINS", id = 1832204417, price = 25 },',
+      "Config.GROUP_ID = 34001",
+      "Config.MAX_ID_LENGTH = 12",
+      "local valid = 5",
+    ].join("\n");
+    expect(values("Roblox ids", config)).toEqual(["0", "1832204417", "34001"]);
   });
 });

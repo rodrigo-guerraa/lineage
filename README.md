@@ -1,14 +1,16 @@
 # lineage
 
-Track code copied from one repository into others, and report how far each copy has drifted.
+Track code copied from one repository into others, see how far each copy has drifted, and tag releases with notes that say what a rollback needs to know.
 
-The hub's systems are copied into games, not installed as packages, so nothing records where a copy came from. lineage records it in a `lineage.json` in the game, then reports file by file whether the hub has moved on, the game has edited its copy, or both. The full design is in [`docs/design/lineage.md`](../../docs/design/lineage.md).
+Some toolkits are meant to be copied, not installed: you take a folder's files into your project and own them from then on. That keeps projects independent, but nothing records where a copy came from, so later no one can say which copies still have a bug the toolkit fixed, or which copy improved something worth bringing back. lineage records it in a `lineage.json` beside the copy, then reports file by file whether the source moved on, the copy was edited, or both. It reads repositories through the GitHub API or from local clones.
 
-**Status:** steps 1 to 4 of the build order: `whoami`, `adopt`, `status` and `release` work. `init` comes next.
+I built it for [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub), my toolkit for Roblox games, whose systems are copied into each game. Everything specific to a toolkit lives in a small `lineage.config.json` ([examples](examples/)), so lineage itself knows nothing about Roblox. The design and its reasoning are in [`docs/design.md`](docs/design.md).
+
+**Status:** `whoami`, `adopt`, `status` and `release` work. `init`, which starts a new project from a toolkit's template, comes next.
 
 ## Run it
 
-Needs Node 24 or later. From this folder:
+Needs Node 24 or later and git. From a clone of this repository:
 
 ```sh
 npm ci
@@ -19,22 +21,22 @@ Node runs the TypeScript directly, so there is no build step. Wherever a command
 
 ### Record what a game took: `adopt`
 
-For a game that copied systems before it had a record, `adopt` works it out from the hub's history:
+For a project that copied from a source before it had a record, `adopt` works out the copy point from the source's history, even for files the project has edited since:
 
 ```console
-$ node src/cli.ts adopt ../../../my-game --source octo-dev/roblox-hub
-../../../my-game took 3 units from octo-dev/roblox-hub (as of commit a41c0de):
+$ node src/cli.ts adopt ../my-game --source octo-dev/roblox-hub
+../my-game took 3 units from octo-dev/roblox-hub (as of commit a41c0de):
   core/data     copied at 0.1.0 3c1e9a2  8 files, 2 estimated
   core/format   copied at 0.1.0 3c1e9a2  2 files, all exact
   ui/kit        copied at 0.1.0 3c1e9a2  11 files, 8 estimated
 ```
 
-"Estimated" files match no commit of the hub, because the game edited them. Add `--write` to save the record as `lineage.json` in the game, then commit it.
+"Estimated" files match no commit of the source, because the project edited them. Add `--write` to save the record as `lineage.json` in the project, then commit it.
 
 ### See what moved: `status`
 
 ```console
-$ node src/cli.ts status ../../../my-game
+$ node src/cli.ts status ../my-game
 ui/kit  (copied at 0.1.0, 3c1e9a2)  diverged
   diverged    src/client/UIStyle.lua  (both changed it: merge by hand)
   behind      src/shared/UIManager.lua  (the source changed it: copy it again)
@@ -44,11 +46,11 @@ ui/kit  (copied at 0.1.0, 3c1e9a2)  diverged
 3 units: 1 diverged, 1 configured, 1 current
 ```
 
-`--all` lists unchanged files too, `--json` prints everything for scripts, `--source <folder>` reads the hub from a local clone, and `--manifest <file>` reads a record that isn't committed yet.
+`--all` lists unchanged files too, `--json` prints everything for scripts, `--source <folder>` reads the source from a local clone, and `--manifest <file>` reads a record that isn't committed yet.
 
 ### Record a publish: `release`
 
-After publishing a game from Studio, tag what was published:
+After publishing, tag what was published:
 
 ```console
 $ node src/cli.ts release octo-dev/my-game
@@ -64,7 +66,7 @@ Republishing v1.4.0 does **not** undo this release: Save version changed, and ol
 This will create the tag v2.0.0 on 9b2e4f1 in octo-dev/my-game and a draft release with these notes. Go ahead? [y/N]
 ```
 
-The version is major when a watched value marked major changed, minor when new files appeared, and patch otherwise; `--as 1.5.0` picks it yourself. What is watched comes from the game's `lineage.config.json` (the hub's `template/` ships one). `--commit` releases an older commit, and `--dry-run` only shows the plan. For a local clone the result is an annotated tag to push.
+The version is major when a watched value marked major changed, minor when new files appeared, and patch otherwise; `--as 1.5.0` picks it yourself. What is watched comes from the project's `lineage.config.json` ([example](examples/game.lineage.config.json)). `--commit` releases an older commit, and `--dry-run` only shows the plan. For a local clone the result is an annotated tag to push.
 
 ### Check the sign-in: `whoami`
 
@@ -106,3 +108,9 @@ The tests answer GitHub's API with a small fake (`test/fake-github.ts`) that rec
 | `src/report.ts`                  | The `status` report                                                                                 |
 | `src/release.ts`                 | The next version and the release notes                                                              |
 | `src/glob.ts`, `src/validate.ts` | Small helpers for globs and hand-written JSON                                                       |
+| `examples/`                      | A source's layout and a game's release settings, both checked by the tests                          |
+| `docs/design.md`                 | What lineage is for, how it decides, and the build order                                            |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
