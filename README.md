@@ -1,5 +1,7 @@
 # lineage
 
+[![CI](https://github.com/rodrigo-guerraa/lineage/actions/workflows/ci.yml/badge.svg)](https://github.com/rodrigo-guerraa/lineage/actions/workflows/ci.yml)
+
 Track code copied from one repository into others, see how far each copy has drifted, and tag releases with notes that say what a rollback needs to know.
 
 Some toolkits are meant to be copied, not installed: you take a folder's files into your project and own them from then on. That keeps projects independent, but nothing records where a copy came from, so later no one can say which copies still have a bug the toolkit fixed, or which copy improved something worth bringing back. lineage records it in a `lineage.json` beside the copy, then reports file by file whether the source moved on, the copy was edited, or both. It reads repositories through the GitHub API or from local clones.
