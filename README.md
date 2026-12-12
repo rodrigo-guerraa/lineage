@@ -6,6 +6,8 @@ Track code copied from one repository into others, see how far each copy has dri
 
 Some toolkits are meant to be copied, not installed: you take a folder's files into your project and own them from then on. That keeps projects independent, but nothing records where a copy came from, so later no one can say which copies still have a bug the toolkit fixed, or which copy improved something worth bringing back. lineage records it in a `lineage.json` beside the copy, then reports file by file whether the source moved on, the copy was edited, or both. It reads repositories through the GitHub API or from local clones.
 
+![lineage status reporting, file by file, how a game's copy has moved from its toolkit](docs/status.svg)
+
 I built it for [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub), my toolkit for Roblox games, whose systems are copied into each game. Everything specific to a toolkit lives in a small `lineage.config.json` ([examples](examples/)), so lineage itself knows nothing about Roblox. The design and its reasoning are in [`docs/design.md`](docs/design.md).
 
 **Status:** every command in the design works: `init`, `adopt`, `status`, `release` and `whoami`.
@@ -107,6 +109,7 @@ lineage looks for a token the same way the GitHub CLI does: `GH_TOKEN`, then `GI
 npm run check   # type check, lint, format check and tests, as CI runs them
 npm test        # tests only
 npm run format  # apply Prettier
+npm run demo    # regenerate docs/status.svg, the recording above, from a made-up toolkit and game
 ```
 
 The tests answer GitHub's API with a small fake (`test/fake-github.ts`) that records every request, and build throwaway git repositories for end-to-end runs (`test/git-fixture.ts`), so they run offline and without a token.

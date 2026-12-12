@@ -17,5 +17,5 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "*.ts"]
+  "include": ["src", "test", "*.ts", "scripts"]
 }

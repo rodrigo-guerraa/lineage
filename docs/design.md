@@ -1,6 +1,6 @@
 # lineage — design
 
-Status: steps 1 to 5 of the build order are done. lineage started inside [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub) and moved to its own repository after step 4; below, "the hub" is that toolkit and "a game" is a project built from it.
+Status: the build order below is done; joining the GitHub Developer Program is up to me. lineage started inside [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub) and moved to its own repository after step 4; below, "the hub" is that toolkit and "a game" is a project built from it.
 
 **lineage tracks code you copy from one repository into others.** When a project starts from a shared toolkit by copying files instead of installing a package, nothing records where each copy came from. lineage records it, then tells you, file by file, whether the original has moved on, whether the copy was edited, or both. It works through the GitHub API and runs from the command line.
 
