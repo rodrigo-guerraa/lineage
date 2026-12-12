@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { Command, CommanderError } from "commander";
 import { readGhToken, resolveToken, type ReadGhToken } from "./auth.ts";
 import { adoptCopy, formatAdoption } from "./commands/adopt.ts";
@@ -11,7 +11,10 @@ import { createGitHub, type GitHub } from "./github.ts";
 import { formatManifest, MANIFEST_FILE } from "./manifest.ts";
 import { planRelease, type ReleasePlan } from "./release.ts";
 import { formatStatus } from "./report.ts";
-import { LocalRepository, openRepository } from "./repository.ts";
+import { CONFIG_FILE, parseConfig } from "./config.ts";
+import { planInit, writeInit } from "./init.ts";
+import { defaultFullName, describePublish, publish, type PublishPlan } from "./publish.ts";
+import { LocalRepository, openRepository, type Repository } from "./repository.ts";
 import pkg from "../package.json" with { type: "json" };
 
 /** Everything the commands touch outside themselves, so tests can supply their own. */
@@ -23,6 +26,8 @@ export interface Environment {
   err: (text: string) => void;
   /** Asks a yes-or-no question; null when no one can answer (no terminal). */
   confirm: (question: string) => Promise<boolean | null>;
+  /** Where git pushes a GitHub repository; tests point it at a local folder. */
+  gitUrl?: (fullName: string) => string;
 }
 
 async function confirmInTerminal(question: string): Promise<boolean | null> {
@@ -68,6 +73,53 @@ function createProgram(environment: Environment): Command {
   let client: Promise<GitHub> | undefined;
   const github = () => (client ??= connect().then(({ github }) => github));
   const open = (where: string) => openRepository(where, github);
+
+  /** Asks before writing; --yes skips the question, and with no terminal nothing happens. */
+  const approve = async (actions: string[], yes: boolean | undefined) => {
+    if (yes) return true;
+    const answer = await environment.confirm(
+      ["This will:", ...actions.map((action) => `  - ${action}`), "Go ahead?"].join("\n"),
+    );
+    if (answer === null) {
+      throw new LineageError(
+        "Nothing was done: there is no terminal to ask in. Add --yes to go ahead.",
+      );
+    }
+    if (!answer) environment.err("Nothing was done.");
+    return answer;
+  };
+
+  const publishPlan = async (
+    folder: string,
+    branch: string,
+    options: { repo?: string; public?: boolean },
+  ): Promise<PublishPlan> => {
+    const fullName = options.repo ?? (await defaultFullName(await github(), basename(folder)));
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(fullName)) {
+      throw new LineageError(
+        `"${fullName}" is not a GitHub repository name written as owner/name.`,
+      );
+    }
+    return { fullName, private: !options.public, branch };
+  };
+
+  const runPublish = async (folder: string, plan: PublishPlan) => {
+    const { token, github: client } = await connect();
+    const result = await publish(client, token.value, folder, plan, environment.gitUrl);
+    environment.err(`Pushed to ${result.url}.`);
+    if (result.protectionSkipped !== null) {
+      environment.err(`${plan.branch} is not protected: ${result.protectionSkipped}.`);
+    }
+  };
+
+  /** The source's game settings file, for a copy that has none yet. */
+  const templateSettings = async (source: Repository) => {
+    const commit = await source.head();
+    const text = await source.readText(commit, CONFIG_FILE);
+    if (text === null) return null;
+    const { template } = parseConfig(text, `${source.label}: ${CONFIG_FILE}`);
+    return template === undefined ? null : source.readBytes(commit, template + CONFIG_FILE);
+  };
 
   const program = new Command("lineage")
     .description("Track code copied from one repository into others.")
@@ -129,20 +181,52 @@ function createProgram(environment: Environment): Command {
       "--source <where>",
       "the source: a local clone, or a GitHub repository as owner/name",
     )
-    .option("--write", `save the record as ${MANIFEST_FILE} in the copy (local clones only)`)
+    .option(
+      "--write",
+      `save the record as ${MANIFEST_FILE} in the copy, and the source's ${CONFIG_FILE} for projects if it has none (local clones only)`,
+    )
     .option("--out <file>", "save the record to this file")
     .option("--force", `replace an existing ${MANIFEST_FILE}`)
+    .option(
+      "--create",
+      "also create a private GitHub repository for a clone that has none, and push to it",
+    )
+    .option(
+      "--repo <owner/name>",
+      "with --create: the repository's name (default: yours, named after the folder)",
+    )
+    .option("--public", "with --create: make the repository public")
+    .option("--yes", "with --create: don't ask first")
     .option("--json", "print the record instead of a summary")
     .action(
       async (
         where: string,
-        options: { source: string; write?: boolean; out?: string; force?: boolean; json?: boolean },
+        options: {
+          source: string;
+          write?: boolean;
+          out?: string;
+          force?: boolean;
+          create?: boolean;
+          repo?: string;
+          public?: boolean;
+          yes?: boolean;
+          json?: boolean;
+        },
       ) => {
         const copy = await open(where);
-        if (options.write && !(copy instanceof LocalRepository)) {
+        if ((options.write || options.create) && !(copy instanceof LocalRepository)) {
           throw new LineageError(
-            "--write needs a local clone of the copy; use --out <file> instead.",
+            `${options.create ? "--create" : "--write"} needs a local clone of the copy${options.create ? "" : "; use --out <file> instead"}.`,
           );
+        }
+        let publishing: PublishPlan | undefined;
+        if (options.create && copy instanceof LocalRepository) {
+          if (await copy.hasOrigin()) {
+            throw new LineageError(`${copy.label} already has a remote named origin.`);
+          }
+          const branch = await copy.branch();
+          if (branch === null) throw new LineageError(`${copy.label} has no branch checked out.`);
+          publishing = await publishPlan(copy.folder, branch, options);
         }
         const target =
           options.write && copy instanceof LocalRepository
@@ -159,6 +243,70 @@ function createProgram(environment: Environment): Command {
           await writeFile(target, text, "utf8");
           environment.err(`Wrote ${target}.`);
         }
+        if (options.write && copy instanceof LocalRepository) {
+          const settingsFile = join(copy.folder, CONFIG_FILE);
+          const settings = existsSync(settingsFile)
+            ? null
+            : await templateSettings(await open(options.source));
+          if (settings) {
+            await writeFile(settingsFile, settings);
+            environment.err(`Wrote ${settingsFile}, the source's settings for projects.`);
+          }
+        }
+        if (publishing && copy instanceof LocalRepository) {
+          if (await approve(describePublish(publishing), options.yes)) {
+            await runPublish(copy.folder, publishing);
+          }
+        }
+      },
+    );
+
+  program
+    .command("init")
+    .description(
+      "Start a project from a source's template, and give it a private GitHub repository.",
+    )
+    .argument("<folder>", "the new project's folder (new or empty)")
+    .requiredOption(
+      "--source <where>",
+      "the source: a local clone, or a GitHub repository as owner/name",
+    )
+    .option("--repo <owner/name>", "the repository's name (default: yours, named after the folder)")
+    .option("--public", "make the repository public")
+    .option("--local", "don't create a GitHub repository")
+    .option("--yes", "don't ask first")
+    .action(
+      async (
+        folder: string,
+        options: {
+          source: string;
+          repo?: string;
+          public?: boolean;
+          local?: boolean;
+          yes?: boolean;
+        },
+      ) => {
+        const target = resolve(folder);
+        const source = await open(options.source);
+        const sourceName = await source.githubName();
+        if (sourceName === null) {
+          throw new LineageError(
+            `${source.label} has no GitHub remote named origin, and ${MANIFEST_FILE} records the source as owner/name.`,
+          );
+        }
+        const plan = await planInit(source, sourceName, target);
+        const publishing = options.local ? undefined : await publishPlan(target, "main", options);
+        const at = plan.template.version ?? plan.template.commit.slice(0, 7);
+        const actions = [
+          `write ${String(plan.files.length)} files from ${sourceName}'s ${plan.template.from} at ${at} into ${target}, with a ${MANIFEST_FILE} recording that`,
+          "make the first commit, on main",
+          ...(publishing ? describePublish(publishing) : []),
+        ];
+        if (!(await approve(actions, options.yes))) return;
+
+        await writeInit(source, plan);
+        environment.err(`Started ${target} from ${sourceName}'s ${plan.template.from} at ${at}.`);
+        if (publishing) await runPublish(target, publishing);
       },
     );
 

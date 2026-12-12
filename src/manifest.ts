@@ -22,10 +22,19 @@ export interface CopiedUnit {
   files: Record<string, CopiedFile>;
 }
 
+/** Where a project started from, when `lineage init` made it from a source's template. */
+export interface StartedFrom {
+  /** The template folder in the source, e.g. `template/`. */
+  from: string;
+  version: string | null;
+  commit: string;
+}
+
 export interface Manifest {
   lineage: 1;
   /** The source repository, as `owner/name`. */
   source: string;
+  template?: StartedFrom;
   /** Copied units, by id (e.g. `core/data`). */
   units: Record<string, CopiedUnit>;
 }
@@ -42,11 +51,28 @@ export function parseManifest(text: string, origin = MANIFEST_FILE): Manifest {
   }
   const at = (path: string) => `${origin}: ${path}`;
   const root = expectObject(raw, at("top level"));
-  onlyKeys(root, ["lineage", "source", "units"], at("top level"));
+  onlyKeys(root, ["lineage", "source", "template", "units"], at("top level"));
   if (root.lineage !== 1) throw new LineageError(`${at("lineage")} must be 1`);
 
   const source = expectString(root.source, at("source"));
   if (!REPO.test(source)) throw new LineageError(`${at("source")} must look like "owner/name"`);
+
+  let template: { template?: StartedFrom } = {};
+  if (root.template !== undefined) {
+    const raw = expectObject(root.template, at("template"));
+    onlyKeys(raw, ["from", "version", "commit"], at("template"));
+    const version = raw.version === null ? null : expectString(raw.version, at("template.version"));
+    if (version !== null && !VERSION.test(version)) {
+      throw new LineageError(`${at("template.version")} must be MAJOR.MINOR.PATCH or null`);
+    }
+    template = {
+      template: {
+        from: expectString(raw.from, at("template.from")),
+        version,
+        commit: expectSha(raw.commit, at("template.commit")),
+      },
+    };
+  }
 
   const units: Record<string, CopiedUnit> = {};
   for (const [id, value] of Object.entries(expectObject(root.units, at("units")))) {
@@ -73,7 +99,7 @@ export function parseManifest(text: string, origin = MANIFEST_FILE): Manifest {
     }
     units[id] = { version, commit: expectSha(unit.commit, `${where}.commit`), files };
   }
-  return { lineage: 1, source, units };
+  return { lineage: 1, source, ...template, units };
 }
 
 /** Writes a manifest with sorted keys and a trailing newline, so diffs of it stay small. */
@@ -86,6 +112,6 @@ export function formatManifest(manifest: Manifest): string {
             .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
         )
       : value;
-  const { lineage, source, units } = manifest;
-  return `${JSON.stringify({ lineage, source, units: sortKeys(units) }, null, 2)}\n`;
+  const { lineage, source, template, units } = manifest;
+  return `${JSON.stringify({ lineage, source, ...(template ? { template } : {}), units: sortKeys(units) }, null, 2)}\n`;
 }

@@ -1,6 +1,6 @@
 # lineage — design
 
-Status: in progress. Steps 1 to 4 of the build order are done. lineage started inside [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub) and moved to its own repository after step 4; below, "the hub" is that toolkit and "a game" is a project built from it.
+Status: steps 1 to 5 of the build order are done. lineage started inside [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub) and moved to its own repository after step 4; below, "the hub" is that toolkit and "a game" is a project built from it.
 
 **lineage tracks code you copy from one repository into others.** When a project starts from a shared toolkit by copying files instead of installing a package, nothing records where each copy came from. lineage records it, then tells you, file by file, whether the original has moved on, whether the copy was edited, or both. It works through the GitHub API and runs from the command line.
 
@@ -147,6 +147,14 @@ A game isn't always on GitHub yet, so every command reads a repository either th
 
 - The notes lead with what a rollback needs to know (whether republishing the previous version undoes this one, and each watched value that changed), then the hub systems whose record moved, the new files and the commits, with merge commits shown by their description.
 - On GitHub the release is a **draft** beside a new tag: you read it and publish it. A local clone gets an annotated tag holding the notes, for you to push. Either way `release` shows the plan and asks first; `--dry-run` only shows it.
+
+### Starting a game
+
+The hub names its template in `lineage.config.json` (`"template": "template/"`). `init` copies that folder at the hub's newest commit byte for byte, executable bits included, writes a `lineage.json` whose `template` field records the folder, the hub version and the commit, and makes the first commit on `main`. Then, unless `--local`, it creates a private repository (`--public`, `--repo owner/name` to change that), pushes, and protects `main` against force-pushes and deletion. GitHub's free plan has no branch protection for private repositories, so there `init` reports the step as skipped instead of failing.
+
+`adopt --create` does the GitHub half for a game that exists only on one machine, pushing its checked-out branch and tags; `adopt --write` also adds the template's `lineage.config.json` when the game has none.
+
+The token reaches git through its environment (`http.extraheader`, as GitHub's own checkout action passes it) for that push only. It is never written to the clone's config or put on a command line.
 
 ### Access
 

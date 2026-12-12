@@ -8,7 +8,7 @@ Some toolkits are meant to be copied, not installed: you take a folder's files i
 
 I built it for [roblox-hub](https://github.com/rodrigo-guerraa/roblox-hub), my toolkit for Roblox games, whose systems are copied into each game. Everything specific to a toolkit lives in a small `lineage.config.json` ([examples](examples/)), so lineage itself knows nothing about Roblox. The design and its reasoning are in [`docs/design.md`](docs/design.md).
 
-**Status:** `whoami`, `adopt`, `status` and `release` work. `init`, which starts a new project from a toolkit's template, comes next.
+**Status:** every command in the design works: `init`, `adopt`, `status`, `release` and `whoami`.
 
 ## Run it
 
@@ -20,6 +20,23 @@ node src/cli.ts --help
 ```
 
 Node runs the TypeScript directly, so there is no build step. Wherever a command takes a repository, give either a local clone (a folder) or a GitHub repository as `owner/name`.
+
+### Start a project: `init`
+
+```console
+$ node src/cli.ts init ../my-game --source octo-dev/roblox-hub
+This will:
+  - write 30 files from octo-dev/roblox-hub's template/ at 0.1.0 into /home/octo/my-game, with a lineage.json recording that
+  - make the first commit, on main
+  - create the private GitHub repository octo-dev/my-game
+  - push main and any tags to it
+  - protect main there against force-pushes and deletion
+Go ahead? [y/N] y
+Started /home/octo/my-game from octo-dev/roblox-hub's template/ at 0.1.0.
+Pushed to https://github.com/octo-dev/my-game.
+```
+
+The source names its template folder in its `lineage.config.json`. Files are copied byte for byte, executable bits included. `--repo` picks another name or an organization, `--public` makes it public, and `--local` skips GitHub. The token reaches git for that one push only; it is never saved in the clone. GitHub protects branches of private repositories only on paid plans; on a free plan `init` says it skipped that step.
 
 ### Record what a game took: `adopt`
 
@@ -33,7 +50,7 @@ $ node src/cli.ts adopt ../my-game --source octo-dev/roblox-hub
   ui/kit        copied at 0.1.0 3c1e9a2  11 files, 8 estimated
 ```
 
-"Estimated" files match no commit of the source, because the project edited them. Add `--write` to save the record as `lineage.json` in the project, then commit it.
+"Estimated" files match no commit of the source, because the project edited them. Add `--write` to save the record as `lineage.json` in the project (and the source's project settings, if the project has none), then commit it. A clone that has never been on GitHub can get its private repository the way `init` makes one, with `--create`.
 
 ### See what moved: `status`
 
@@ -109,6 +126,8 @@ The tests answer GitHub's API with a small fake (`test/fake-github.ts`) that rec
 | `src/adopt.ts`                   | Working out a copy point from the source's history                                                  |
 | `src/report.ts`                  | The `status` report                                                                                 |
 | `src/release.ts`                 | The next version and the release notes                                                              |
+| `src/init.ts`                    | Starting a project from a source's template                                                         |
+| `src/publish.ts`                 | Creating a GitHub repository, pushing to it and protecting its branch                               |
 | `src/glob.ts`, `src/validate.ts` | Small helpers for globs and hand-written JSON                                                       |
 | `examples/`                      | A source's layout and a game's release settings, both checked by the tests                          |
 | `docs/design.md`                 | What lineage is for, how it decides, and the build order                                            |

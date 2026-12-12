@@ -26,7 +26,11 @@ export function createGitHub(token: string, options: GitHubOptions = {}): GitHub
   return new LineageOctokit({
     auth: token,
     userAgent: `lineage/${pkg.version}`,
-    request: options.fetch ? { fetch: options.fetch } : {},
+    // the request layer has a log of its own (deprecation notices), console by default
+    request: {
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+      log: { debug, info: debug, warn: debug, error: debug },
+    },
     log: { debug, info: debug, warn: debug, error: debug },
     throttle: {
       onRateLimit: (retryAfter, request, _octokit, retryCount) => {

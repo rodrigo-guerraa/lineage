@@ -38,6 +38,8 @@ export interface ReleaseConfig {
 
 export interface ConfigFile extends Partial<LayoutConfig> {
   lineage: 1;
+  /** A folder new projects start from (`lineage init`), e.g. `template/`. */
+  template?: string;
   release: ReleaseConfig;
 }
 
@@ -67,10 +69,16 @@ export function parseConfig(text: string, origin = CONFIG_FILE): ConfigFile {
   }
   const at = (path: string) => `${origin}: ${path}`;
   const root = expectObject(raw, at("top level"));
-  onlyKeys(root, ["lineage", "units", "map", "configured", "release"], at("top level"));
+  onlyKeys(root, ["lineage", "template", "units", "map", "configured", "release"], at("top level"));
   if (root.lineage !== 1) throw new LineageError(`${at("lineage")} must be 1`);
   const release = parseRelease(root.release, at);
-  if (root.units === undefined && root.map === undefined) return { lineage: 1, release };
+  const template =
+    root.template === undefined
+      ? {}
+      : { template: folder(expectString(root.template, at("template")), at("template")) };
+  if (template.template === "") throw new LineageError(`${at("template")} must name a folder`);
+  if (root.units === undefined && root.map === undefined)
+    return { lineage: 1, ...template, release };
 
   const units = expectString(root.units, at("units"));
   const parts = units.split("/");
@@ -96,7 +104,7 @@ export function parseConfig(text: string, origin = CONFIG_FILE): ConfigFile {
   const configured = expectArray(root.configured ?? [], at("configured")).map((glob, i) =>
     expectString(glob, at(`configured[${String(i)}]`)),
   );
-  return { lineage: 1, units, map, configured, release };
+  return { lineage: 1, ...template, units, map, configured, release };
 }
 
 /** Without settings, any new file counts as a feature and nothing is watched. */

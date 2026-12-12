@@ -15,6 +15,7 @@ const short = (sha: string) => sha.slice(0, 7);
 
 /** A table per unit, most pressing files first; `current` files only with `all`. */
 export function formatStatus(units: readonly UnitComparison[], all = false): string {
+  if (units.length === 0) return "Nothing has been copied from the source yet: 0 units.";
   const blocks = units.map((unit) => {
     const at = unit.version ? `${unit.version}, ${short(unit.commit)}` : short(unit.commit);
     const lines = [`${unit.id}  (copied at ${at})  ${unit.state}`];

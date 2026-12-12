@@ -46,5 +46,6 @@ describe("summarize", () => {
 
   it("handles a record with no units", () => {
     expect(summarize([])).toBe("0 units");
+    expect(formatStatus([])).toBe("Nothing has been copied from the source yet: 0 units.");
   });
 });

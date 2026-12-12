@@ -41,6 +41,10 @@ export interface Repository {
   tree(commit: string): Promise<Tree>;
   /** A text file's content at a commit, or null if there is no such file. */
   readText(commit: string, path: string): Promise<string | null>;
+  /** A file's bytes at a commit, or null if there is no such file. */
+  readBytes(commit: string, path: string): Promise<Buffer | null>;
+  /** The files at a commit that are marked executable. */
+  executables(commit: string): Promise<Set<string>>;
   /** The repository's GitHub name (`owner/name`), or null if it has none. */
   githubName(): Promise<string | null>;
   /** Every tag. */
@@ -75,6 +79,7 @@ export async function openRepository(
 export class GitHubRepository implements Repository {
   readonly label: string;
   private readonly trees = new Map<string, Promise<Tree>>();
+  private readonly executableFiles = new Map<string, Set<string>>();
   private headCommit: Promise<string> | undefined;
 
   private readonly github: GitHub;
@@ -202,9 +207,13 @@ export class GitHubRepository implements Repository {
           throw new LineageError(`${this.label} is too large for GitHub to list in one request.`);
         }
         const files = new Map<string, string>();
+        const executables = new Set<string>();
         for (const entry of data.tree) {
-          if (entry.type === "blob" && entry.path && entry.sha) files.set(entry.path, entry.sha);
+          if (entry.type !== "blob" || !entry.path || !entry.sha) continue;
+          files.set(entry.path, entry.sha);
+          if (entry.mode === "100755") executables.add(entry.path);
         }
+        this.executableFiles.set(commit, executables);
         return files;
       });
       this.trees.set(commit, tree);
@@ -213,6 +222,10 @@ export class GitHubRepository implements Repository {
   }
 
   async readText(commit: string, path: string): Promise<string | null> {
+    return (await this.readBytes(commit, path))?.toString("utf8") ?? null;
+  }
+
+  async readBytes(commit: string, path: string): Promise<Buffer | null> {
     const sha = (await this.tree(commit)).get(path);
     if (sha === undefined) return null;
     return this.request(async () => {
@@ -221,8 +234,13 @@ export class GitHubRepository implements Repository {
         repo: this.repo,
         file_sha: sha,
       });
-      return Buffer.from(data.content, "base64").toString("utf8");
+      return Buffer.from(data.content, "base64");
     });
+  }
+
+  async executables(commit: string): Promise<Set<string>> {
+    await this.tree(commit);
+    return this.executableFiles.get(commit) ?? new Set();
   }
 
   private async request<T>(call: () => Promise<T>): Promise<T> {
@@ -244,6 +262,7 @@ const execFileAsync = promisify(execFile);
 export class LocalRepository implements Repository {
   readonly label: string;
   private readonly trees = new Map<string, Promise<Tree>>();
+  private readonly executableFiles = new Map<string, Set<string>>();
 
   readonly folder: string;
 
@@ -321,11 +340,15 @@ export class LocalRepository implements Repository {
     if (!tree) {
       tree = this.git("ls-tree", "-r", "-z", commit).then((out) => {
         const files = new Map<string, string>();
+        const executables = new Set<string>();
         for (const line of out.split("\0")) {
           // "<mode> blob <sha>\t<path>"
-          const match = /^\d+ blob ([0-9a-f]{40})\t(.+)$/.exec(line);
-          if (match?.[1] && match[2]) files.set(match[2], match[1]);
+          const match = /^(\d+) blob ([0-9a-f]{40})\t(.+)$/.exec(line);
+          if (!match?.[2] || !match[3]) continue;
+          files.set(match[3], match[2]);
+          if (match[1] === "100755") executables.add(match[3]);
         }
+        this.executableFiles.set(commit, executables);
         return files;
       });
       this.trees.set(commit, tree);
@@ -338,18 +361,66 @@ export class LocalRepository implements Repository {
     return this.git("show", `${commit}:${path}`);
   }
 
-  private async git(...args: string[]): Promise<string> {
+  async readBytes(commit: string, path: string): Promise<Buffer | null> {
+    if (!(await this.tree(commit)).has(path)) return null;
+    return git(this.folder, ["show", `${commit}:${path}`], { binary: true });
+  }
+
+  async executables(commit: string): Promise<Set<string>> {
+    await this.tree(commit);
+    return this.executableFiles.get(commit) ?? new Set();
+  }
+
+  /** Whether the clone has a remote named origin, wherever it points. */
+  async hasOrigin(): Promise<boolean> {
+    return (await this.git("remote")).split("\n").includes("origin");
+  }
+
+  /** The checked-out branch, or null when HEAD is detached. */
+  async branch(): Promise<string | null> {
     try {
-      const { stdout } = await execFileAsync("git", ["-C", this.folder, ...args], {
-        maxBuffer: 256 * 1024 * 1024,
-        windowsHide: true,
-      });
-      return stdout;
-    } catch (error) {
-      const output = (error as { stderr?: unknown }).stderr;
-      const stderr = typeof output === "string" ? output.trim() : "";
-      throw new LineageError(`git failed in ${this.folder}: ${stderr || (error as Error).message}`);
+      return (await this.git("symbolic-ref", "--short", "HEAD")).trim();
+    } catch {
+      return null;
     }
+  }
+
+  private git(...args: string[]): Promise<string> {
+    return git(this.folder, args);
+  }
+}
+
+/**
+ * Runs git in a folder and returns its output; a failure becomes a LineageError quoting git. Extra
+ * environment variables are passed to git only, never logged.
+ */
+export async function git(
+  folder: string,
+  args: string[],
+  options?: { env?: NodeJS.ProcessEnv },
+): Promise<string>;
+export async function git(
+  folder: string,
+  args: string[],
+  options: { binary: true; env?: NodeJS.ProcessEnv },
+): Promise<Buffer>;
+export async function git(
+  folder: string,
+  args: string[],
+  options: { binary?: boolean; env?: NodeJS.ProcessEnv } = {},
+): Promise<string | Buffer> {
+  try {
+    const { stdout } = await execFileAsync("git", ["-C", folder, ...args], {
+      maxBuffer: 256 * 1024 * 1024,
+      windowsHide: true,
+      encoding: options.binary ? "buffer" : "utf8",
+      ...(options.env ? { env: { ...process.env, ...options.env } } : {}),
+    });
+    return stdout;
+  } catch (error) {
+    const output = (error as { stderr?: unknown }).stderr;
+    const stderr = typeof output === "string" ? output.trim() : "";
+    throw new LineageError(`git failed in ${folder}: ${stderr || (error as Error).message}`);
   }
 }
 
