@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="754" height="344" viewBox="0 0 754 344" role="img" aria-label="lineage status reporting, file by file, how a game's copy has moved from its toolkit">
+<title>lineage status</title>
+<style>
+.l{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#c9d1d9;white-space:pre;opacity:0;animation-duration:7.26s;animation-iteration-count:infinite;animation-timing-function:step-end}
+@media (prefers-reduced-motion:reduce){.l{animation:none;opacity:1}}
+</style>
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<circle cx="18" cy="16" r="5" fill="#ff5f56"/><circle cx="34" cy="16" r="5" fill="#ffbd2e"/><circle cx="50" cy="16" r="5" fill="#27c93f"/>
+<g transform="translate(20,0)">
+<text y="48" class="l" style="animation-name:a0"><tspan fill="#7ee787">$</tspan> lineage status ../my-game</text>
+<style>@keyframes a0{0%,2.75%{opacity:0}2.89%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="68" class="l" style="animation-name:a1"><tspan font-weight="bold">core/data</tspan><tspan fill="#8b949e">  (copied at 0.1.0, 3c1e9a2)  </tspan><tspan fill="#e3b341" font-weight="bold">behind</tspan></text>
+<style>@keyframes a1{0%,25.07%{opacity:0}25.21%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="88" class="l" style="animation-name:a2">  <tspan fill="#e3b341">behind</tspan><tspan fill="#8b949e">      src/shared/DataMigrations.lua  (the source changed it: copy it again)</tspan></text>
+<style>@keyframes a2{0%,26.72%{opacity:0}26.86%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="108" class="l" style="animation-name:a3">  <tspan fill="#7ee787">configured</tspan><tspan fill="#8b949e">  src/shared/DataConfig.lua  (settings changed in the copy, as intended)</tspan></text>
+<style>@keyframes a3{0%,28.37%{opacity:0}28.51%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="128" class="l" style="animation-name:a4"></text>
+<style>@keyframes a4{0%,30.03%{opacity:0}30.17%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="148" class="l" style="animation-name:a5"><tspan font-weight="bold">core/format</tspan><tspan fill="#8b949e">  (copied at 0.1.0, 3c1e9a2)  </tspan><tspan fill="#7ee787" font-weight="bold">current</tspan></text>
+<style>@keyframes a5{0%,31.68%{opacity:0}31.82%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="168" class="l" style="animation-name:a6"></text>
+<style>@keyframes a6{0%,33.33%{opacity:0}33.47%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="188" class="l" style="animation-name:a7"><tspan font-weight="bold">ui/kit</tspan><tspan fill="#8b949e">  (copied at 0.1.0, 3c1e9a2)  </tspan><tspan fill="#ff7b72" font-weight="bold">diverged</tspan></text>
+<style>@keyframes a7{0%,34.99%{opacity:0}35.12%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="208" class="l" style="animation-name:a8">  <tspan fill="#ff7b72">diverged</tspan><tspan fill="#8b949e">    src/client/UIStyle.lua  (both changed it: merge by hand)</tspan></text>
+<style>@keyframes a8{0%,36.64%{opacity:0}36.78%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="228" class="l" style="animation-name:a9">  <tspan fill="#e3b341">behind</tspan><tspan fill="#8b949e">      src/shared/UIManager.lua  (the source changed it: copy it again)</tspan></text>
+<style>@keyframes a9{0%,38.29%{opacity:0}38.43%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="248" class="l" style="animation-name:a10">  <tspan fill="#79c0ff">added</tspan><tspan fill="#8b949e">       src/client/Gamepad.lua  (new in the source since the copy)</tspan></text>
+<style>@keyframes a10{0%,39.94%{opacity:0}40.08%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="268" class="l" style="animation-name:a11">  <tspan fill="#d2a8ff">edited</tspan><tspan fill="#8b949e">      src/client/Effects.lua  (changed in the copy: worth porting back?)</tspan></text>
+<style>@keyframes a11{0%,41.60%{opacity:0}41.74%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="288" class="l" style="animation-name:a12"></text>
+<style>@keyframes a12{0%,43.25%{opacity:0}43.39%,97%{opacity:1}100%{opacity:0}}</style>
+<text y="308" class="l" style="animation-name:a13">3 units: 1 diverged, 1 behind, 1 current</text>
+<style>@keyframes a13{0%,44.90%{opacity:0}45.04%,97%{opacity:1}100%{opacity:0}}</style>
+</g>
+</svg>

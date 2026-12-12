@@ -169,6 +169,7 @@ ${text}
 </g>
 </svg>
 `;
-const target = new URL("../docs/status.svg", import.meta.url);
-writeFileSync(target, svg);
-process.stdout.write(`${shown.join("\n")}\n\nWrote docs/status.svg.\n`);
+// the README and the website show the same recording
+writeFileSync(new URL("../docs/status.svg", import.meta.url), svg);
+writeFileSync(new URL("../site/status.svg", import.meta.url), svg);
+process.stdout.write(`${shown.join("\n")}\n\nWrote docs/status.svg and site/status.svg.\n`);
