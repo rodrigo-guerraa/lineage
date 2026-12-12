@@ -8,6 +8,15 @@
       name="description"
       content="A command-line tool on the GitHub API that records where copied code came from, reports how far each copy has drifted, and tags releases with rollback notes."
     />
+    <meta name="theme-color" content="#0d1117" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="lineage" />
+    <meta
+      property="og:description"
+      content="Track code copied between repositories, see how far each copy has drifted, and tag releases with rollback notes."
+    />
+    <meta property="og:url" content="https://lineage-ivory-eight.vercel.app/" />
+    <link rel="canonical" href="https://lineage-ivory-eight.vercel.app/" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -25,7 +34,9 @@
       }
       body {
         margin: 0;
-        background: var(--bg);
+        background:
+          radial-gradient(900px 420px at 50% -120px, rgba(46, 160, 67, 0.16), transparent 70%),
+          var(--bg);
         color: var(--text);
         font:
           17px/1.6 system-ui,
@@ -309,7 +320,8 @@ node src/cli.ts status ../my-game</code></pre>
       </p>
 
       <footer>
-        Built with TypeScript and Octokit on the GitHub API · MIT licence ·
+        Built by <a href="https://github.com/rodrigo-guerraa">rodrigo-guerraa</a> with TypeScript
+        and Octokit on the GitHub API · MIT licence ·
         <a href="https://github.com/rodrigo-guerraa/lineage/issues">Issues and support</a>
       </footer>
     </main>
